@@ -1,0 +1,9 @@
+{
+  "name": "fan-fest-interactivo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Fan Fest Interactivo - votación verdadero/falso con marcador en vivo",
+  "dependencies": {
+    "@netlify/blobs": "^8.1.0"
+  }
+}

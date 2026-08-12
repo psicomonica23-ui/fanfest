@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#090C14">
+<title>Fan Fest Interactivo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:            #090C14;
+    --bg-soft:       #10152280;
+    --verdadero:     #2451FF;
+    --verdadero-dim: #2451FF33;
+    --falso:         #FF1F4B;
+    --falso-dim:     #FF1F4B33;
+    --gold:          #FFC542;
+    --ink:           #F4F1EA;
+    --ink-dim:       #9AA1B4;
+    --line:          #ffffff1a;
+    --radius:        22px;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    height: 100%;
+    margin: 0;
+    overscroll-behavior: none;
+    touch-action: manipulation;
+  }
+
+  body{
+    background: var(--bg);
+    color: var(--ink);
+    font-family: 'Inter', system-ui, sans-serif;
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
+    overflow: hidden;
+    position: relative;
+    transition: background-color .55s cubic-bezier(.2,.7,.2,1);
+  }
+
+  body.flood-verdadero{ background: var(--verdadero); }
+  body.flood-falso{ background: var(--falso); }
+
+  /* ambient stadium glow at rest */
+  .glow{
+    position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background:
+      radial-gradient(60% 40% at 20% -10%, #2451FF22, transparent 60%),
+      radial-gradient(50% 35% at 100% 110%, #FF1F4B1f, transparent 60%);
+    transition: opacity .5s ease;
+  }
+  body.flood-verdadero .glow, body.flood-falso .glow{ opacity: 0; }
+
+  .app{
+    position: relative; z-index: 1;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
+    max-width: 520px;
+    margin: 0 auto;
+    width: 100%;
+  }
+
+  /* ---------- header ---------- */
+  .eyebrow{
+    display:flex; align-items:center; justify-content:space-between;
+    font-size: 11px; letter-spacing: .16em; font-weight: 700;
+    text-transform: uppercase; color: var(--ink-dim);
+    padding-bottom: 14px;
+  }
+  .eyebrow b{ color: var(--gold); font-weight: 800; }
+  .dot-live{
+    display:inline-block; width:7px; height:7px; border-radius:50%;
+    background: var(--gold); margin-right:6px;
+    animation: pulse-dot 1.6s ease-in-out infinite;
+  }
+  @keyframes pulse-dot{ 0%,100%{opacity:1} 50%{opacity:.25} }
+
+  /* ---------- statement card ---------- */
+  .stage{
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+    text-align: center;
+  }
+
+  .statement-card{
+    width: 100%;
+    background: var(--bg-soft);
+    backdrop-filter: blur(10px);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 30px 22px;
+    min-height: 120px;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .statement-text{
+    font-size: clamp(20px, 6vw, 28px);
+    font-weight: 700;
+    line-height: 1.35;
+  }
+  .statement-empty{ color: var(--ink-dim); font-weight: 500; font-size: 16px; }
+
+  /* ---------- vote buttons ---------- */
+  .votes{
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    width: 100%;
+  }
+  .vote-btn{
+    font-family: 'Archivo Black', system-ui, sans-serif;
+    font-size: clamp(24px, 8vw, 34px);
+    letter-spacing: .02em;
+    padding: 26px 18px;
+    border-radius: var(--radius);
+    border: 2px solid transparent;
+    cursor: pointer;
+    background: transparent;
+    color: var(--ink);
+    display:flex; align-items:center; justify-content:center; gap:12px;
+    transition: transform .12s ease, background .2s ease;
+    -webkit-user-select:none; user-select:none;
+  }
+  .vote-btn:active{ transform: scale(.97); }
+  .vote-btn.v{ border-color: var(--verdadero); background: var(--verdadero-dim); }
+  .vote-btn.f{ border-color: var(--falso); background: var(--falso-dim); }
+  .vote-btn .ico{ font-family:'Inter'; font-weight:800; font-size: .55em; opacity:.85; }
+
+  /* ---------- flooded / result state ---------- */
+  .result{
+    display:none;
+    flex: 1;
+    flex-direction: column;
+    align-items:center; justify-content:center;
+    gap: 22px;
+    text-align:center;
+    animation: flash-in .45s cubic-bezier(.2,.8,.2,1);
+  }
+  .result.active{ display:flex; }
+  @keyframes flash-in{
+    0%{ transform: scale(1.08); opacity:0; }
+    100%{ transform: scale(1); opacity:1; }
+  }
+  .result-label{
+    font-family:'Archivo Black', system-ui, sans-serif;
+    font-size: clamp(38px, 13vw, 64px);
+    color: #fff;
+    text-shadow: 0 4px 24px rgba(0,0,0,.25);
+  }
+  .result-sub{
+    font-size: 14px; font-weight:600; letter-spacing:.08em; text-transform:uppercase;
+    color: rgba(255,255,255,.8);
+  }
+
+  /* scoreboard */
+  .scoreboard{
+    width: 100%;
+    max-width: 380px;
+    background: rgba(0,0,0,.22);
+    border: 1px solid rgba(255,255,255,.25);
+    border-radius: 18px;
+    padding: 18px 18px 16px;
+    backdrop-filter: blur(6px);
+  }
+  .score-row{
+    display:flex; justify-content:space-between; align-items:baseline;
+    font-weight:800; font-size:13px; letter-spacing:.05em; text-transform:uppercase;
+    color: rgba(255,255,255,.92);
+    margin-bottom:6px;
+  }
+  .score-row span.n{ font-family:'Archivo Black'; font-size:16px; }
+  .bar-track{
+    height: 14px; border-radius: 999px; background: rgba(255,255,255,.18);
+    overflow:hidden; margin-bottom: 12px; position:relative;
+  }
+  .bar-fill{
+    height:100%; border-radius:999px;
+    background: repeating-linear-gradient(90deg, rgba(255,255,255,.95) 0 8px, rgba(255,255,255,.65) 8px 16px);
+    width: 0%;
+    transition: width .6s cubic-bezier(.2,.8,.2,1);
+  }
+  .bar-track:last-of-type{ margin-bottom:0; }
+
+  .change-vote{
+    background:none; border:none; color: rgba(255,255,255,.85);
+    font-size:13px; font-weight:700; text-decoration:underline; text-underline-offset:3px;
+    cursor:pointer; padding:8px;
+  }
+
+  /* ---------- crowd lights illustration (idle/voting screen only) ---------- */
+  .crowd-lights{
+    position: absolute; left:0; right:0; bottom:0; height: 46%;
+    z-index: 0; pointer-events: none; opacity: .9;
+  }
+  .crowd-lights svg{ width:100%; height:100%; display:block; }
+  .crowd-lights .light{ animation: twinkle 3s ease-in-out infinite; transform-origin: center; }
+  @keyframes twinkle{
+    0%, 100%{ opacity: .15; transform: scale(.7); }
+    50%{ opacity: 1; transform: scale(1); }
+  }
+  .stage{ position: relative; }
+  .stage > *{ position: relative; z-index: 1; }
+
+  /* ---------- footer / hidden presenter trigger ---------- */
+  .footer{
+    display:flex; justify-content:center; padding-top: 16px;
+  }
+  .presenter-trigger{
+    width: 34px; height: 34px;
+    background:none; border:none; cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .presenter-trigger::after{
+    content:''; width:5px; height:5px; border-radius:50%;
+    background: var(--ink-dim); opacity:.25;
+  }
+
+  /* ---------- pin modal ---------- */
+  .pin-backdrop{
+    position: fixed; inset:0; background: rgba(0,0,0,.6);
+    display:none; z-index: 20; align-items:center; justify-content:center;
+    padding: 24px;
+  }
+  .pin-backdrop.open{ display:flex; }
+  .pin-card{
+    background:#131826; border:1px solid var(--line); border-radius: 20px;
+    padding: 24px; width:100%; max-width: 300px; text-align:center;
+  }
+  .pin-card h4{ margin:0 0 6px; font-size:13px; letter-spacing:.1em; text-transform:uppercase; color:var(--gold); }
+  .pin-card p{ margin:0 0 16px; font-size:12px; color:var(--ink-dim); }
+  .pin-input{
+    width:100%; text-align:center; letter-spacing: .5em; font-size: 22px;
+    background:#0c1019; border:1px solid var(--line); border-radius:12px;
+    color:var(--ink); padding: 12px; margin-bottom: 12px; font-family:'Inter';
+  }
+  .pin-actions{ display:flex; gap:8px; }
+  .pin-actions button{
+    flex:1; padding:11px; border-radius:10px; border:none; font-weight:700; font-size:13px; cursor:pointer;
+  }
+  .pin-actions .ok{ background: var(--gold); color:#1a1400; }
+  .pin-actions .cancel{ background:#1c2333; color:var(--ink); border:1px solid var(--line); }
+  .pin-error{ font-size:12px; color: var(--falso); min-height:16px; margin-top:8px; }
+
+  /* ---------- presenter panel ---------- */
+  .sheet-backdrop{
+    position: fixed; inset:0; background: rgba(0,0,0,.55);
+    display:none; z-index: 10; align-items:flex-end;
+  }
+  .sheet-backdrop.open{ display:flex; }
+  .sheet{
+    width:100%; background: #131826; border-radius: 24px 24px 0 0;
+    padding: 22px 22px max(22px, env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line);
+    max-width: 520px; margin: 0 auto;
+  }
+  .sheet h3{
+    font-size: 12px; letter-spacing:.12em; text-transform:uppercase;
+    color: var(--gold); margin: 0 0 4px;
+  }
+  .sheet p.hint{ color: var(--ink-dim); font-size:13px; margin: 0 0 14px; }
+  .sheet textarea{
+    width:100%; min-height: 80px; resize: vertical;
+    background: #0c1019; border: 1px solid var(--line); border-radius: 14px;
+    color: var(--ink); font-family:'Inter'; font-size: 15px; padding: 12px 14px;
+    margin-bottom: 12px;
+  }
+  .sheet-actions{ display:flex; gap:10px; flex-wrap: wrap; }
+  .sheet-btn{
+    flex:1; min-width: 130px; padding: 13px 14px; border-radius: 12px; border:none;
+    font-weight:700; font-size:14px; cursor:pointer;
+  }
+  .sheet-btn.primary{ background: var(--gold); color:#1a1400; }
+  .sheet-btn.ghost{ background: #1c2333; color: var(--ink); border:1px solid var(--line); }
+  .sheet-btn.danger{ background: transparent; color: var(--falso); border:1px solid var(--falso-dim); }
+  .sheet-close{
+    display:block; text-align:center; color: var(--ink-dim); font-size:13px;
+    margin-top: 14px; background:none; border:none; width:100%; cursor:pointer;
+  }
+  .sheet-status{ font-size:12px; color: var(--ink-dim); margin-top:10px; min-height:16px; }
+
+  .loading-state{
+    flex:1; display:flex; align-items:center; justify-content:center;
+    color: var(--ink-dim); font-size:14px; gap:10px;
+  }
+  .spin{
+    width:16px; height:16px; border-radius:50%;
+    border: 2px solid var(--line); border-top-color: var(--gold);
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin{ to{ transform: rotate(360deg); } }
+
+  @media (prefers-reduced-motion: reduce){
+    *{ animation: none !important; transition: none !important; }
+  }
+
+  .error-banner{
+    display:none;
+    background: var(--falso-dim); border: 1px solid var(--falso);
+    color: var(--ink); font-size: 12px; font-weight:600;
+    padding: 10px 14px; border-radius: 12px; margin-bottom: 12px;
+  }
+  .error-banner.show{ display:block; }
+</style>
+</head>
+<body>
+  <div class="glow"></div>
+  <div class="app">
+
+    <div class="eyebrow">
+      <span><span class="dot-live"></span>FAN FEST <b>INTERACTIVO</b></span>
+      <span id="roundLabel">Ronda —</span>
+    </div>
+
+    <div class="error-banner" id="errorBanner">No se pudo conectar con el marcador. Reintentando…</div>
+
+    <!-- initial loading -->
+    <div class="loading-state" id="loadingState">
+      <div class="spin"></div> Conectando al marcador…
+    </div>
+
+    <!-- voting stage -->
+    <div class="stage" id="stage" style="display:none;">
+      <div class="crowd-lights" id="crowdLights"></div>
+      <div class="statement-card">
+        <div class="statement-text" id="statementText"></div>
+      </div>
+      <div class="votes" id="votesRow" style="display:none;">
+        <button class="vote-btn v" id="btnVerdadero"><span class="ico">✓</span> VERDADERO</button>
+        <button class="vote-btn f" id="btnFalso"><span class="ico">✕</span> FALSO</button>
+      </div>
+    </div>
+
+    <!-- result / flooded stage -->
+    <div class="result" id="resultStage">
+      <div>
+        <div class="result-label" id="resultLabel">VERDADERO</div>
+        <div class="result-sub">tu voto quedó registrado</div>
+      </div>
+      <div class="scoreboard">
+        <div class="score-row">
+          <span>Verdadero</span><span class="n" id="pctV">0%</span>
+        </div>
+        <div class="bar-track"><div class="bar-fill" id="barV"></div></div>
+        <div class="score-row">
+          <span>Falso</span><span class="n" id="pctF">0%</span>
+        </div>
+        <div class="bar-track"><div class="bar-fill" id="barF"></div></div>
+        <div class="score-row" style="margin-top:10px; opacity:.75; font-size:11px;">
+          <span id="totalVotes">0 votos</span>
+          <span id="lastUpdated"></span>
+        </div>
+      </div>
+      <button class="change-vote" id="btnChange">Cambiar mi voto</button>
+    </div>
+
+    <div class="footer">
+      <button class="presenter-trigger" id="btnPresenter" aria-label="Acceso presentador"></button>
+    </div>
+  </div>
+
+  <!-- pin gate -->
+  <div class="pin-backdrop" id="pinBackdrop">
+    <div class="pin-card">
+      <h4>Acceso presentador</h4>
+      <p>Introduce el PIN para publicar afirmaciones.</p>
+      <input class="pin-input" id="pinInput" type="tel" inputmode="numeric" maxlength="4" placeholder="••••">
+      <div class="pin-actions">
+        <button class="cancel" id="btnPinCancel">Cancelar</button>
+        <button class="ok" id="btnPinOk">Entrar</button>
+      </div>
+      <div class="pin-error" id="pinError"></div>
+    </div>
+  </div>
+
+  <!-- presenter sheet -->
+  <div class="sheet-backdrop" id="sheetBackdrop">
+    <div class="sheet">
+      <h3>Modo presentador</h3>
+      <p class="hint">La afirmación la muestra la ponente en la pantalla principal. Aquí solo controlas cuándo se abre y se reinicia la votación.</p>
+      <div class="sheet-actions">
+        <button class="sheet-btn primary" id="btnNewRound">Siguiente ronda: ¡voten!</button>
+      </div>
+      <div class="sheet-actions" style="margin-top:10px;">
+        <button class="sheet-btn danger" id="btnResetAll">Borrar todo y empezar de cero</button>
+      </div>
+      <div class="sheet-status" id="sheetStatus"></div>
+      <button class="sheet-close" id="btnCloseSheet">Cerrar</button>
+    </div>
+  </div>
+
+<script>
+(function(){
+  const STATE_KEY = 'fanfest:state';
+  // Cámbialo por el PIN que quieras usar el día del evento.
+  const PRESENTER_PIN = '2026';
+  const DEFAULT_STATE = {
+    round: 0,
+    phase: 'waiting', // 'waiting' | 'voting'
+    votes: { verdadero: 0, falso: 0 }
+  };
+
+  let currentState = null;
+  let myVote = null;       // 'verdadero' | 'falso' | null (session only, not persisted)
+  let myVoteRound = null;  // which round my current vote belongs to
+  let pollTimer = null;
+
+  const $ = (id) => document.getElementById(id);
+
+  const errorBanner    = $('errorBanner');
+  function showError(show){ errorBanner.classList.toggle('show', show); }
+
+  const loadingState   = $('loadingState');
+  const stage           = $('stage');
+  const resultStage     = $('resultStage');
+  const statementText   = $('statementText');
+  const roundLabel       = $('roundLabel');
+  const btnVerdadero    = $('btnVerdadero');
+  const btnFalso         = $('btnFalso');
+  const resultLabel      = $('resultLabel');
+  const barV = $('barV'), barF = $('barF'), pctV = $('pctV'), pctF = $('pctF');
+  const totalVotesEl = $('totalVotes'), lastUpdatedEl = $('lastUpdated');
+  const btnChange = $('btnChange');
+  const btnPresenter = $('btnPresenter');
+  const votesRow = $('votesRow');
+  const sheetBackdrop = $('sheetBackdrop');
+  const btnNewRound = $('btnNewRound');
+  const btnResetAll = $('btnResetAll');
+  const btnCloseSheet = $('btnCloseSheet');
+  const sheetStatus = $('sheetStatus');
+  const pinBackdrop = $('pinBackdrop');
+  const pinInput = $('pinInput');
+  const pinError = $('pinError');
+  const btnPinOk = $('btnPinOk');
+  const btnPinCancel = $('btnPinCancel');
+  const crowdLights = $('crowdLights');
+
+  // ---- ilustración original: "mar de luces" de celular ----
+  function buildCrowdLights(){
+    const W = 400, H = 180;
+    const lightColors = ['#FFC542', '#F4F1EA', '#8FB0FF'];
+    let circles = '';
+    for(let i=0; i<70; i++){
+      const cx = Math.random() * W;
+      const cy = 40 + Math.random() * (H - 50);
+      const r = 0.8 + Math.random() * 1.8;
+      const color = lightColors[Math.floor(Math.random()*lightColors.length)];
+      const delay = (Math.random() * 3).toFixed(2);
+      const dur = (2 + Math.random() * 2.5).toFixed(2);
+      circles += `<circle class="light" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r.toFixed(2)}" fill="${color}" style="animation-delay:${delay}s; animation-duration:${dur}s;" />`;
+    }
+    // silueta de multitud con brazos/celulares levantados: perfil irregular
+    const points = [];
+    const n = 26;
+    for(let i=0; i<=n; i++){
+      const x = (W / n) * i;
+      const base = H - 6 - Math.random() * 10;
+      const spike = (i % 3 === 0) ? 14 + Math.random()*22 : 0; // brazo/celular levantado
+      points.push(`${x.toFixed(1)},${(base - spike).toFixed(1)}`);
+    }
+    const silhouette = `M0,${H} L${points.join(' L')} L${W},${H} Z`;
+    crowdLights.innerHTML =
+      `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg">
+        <g>${circles}</g>
+        <path d="${silhouette}" fill="#04060B" opacity="0.85"/>
+      </svg>`;
+  }
+
+  function wait(ms){ return new Promise(r => setTimeout(r, ms)); }
+
+  async function readState(){
+    try{
+      const res = await fetch('/api/fanfest', { method: 'GET' });
+      if(!res.ok) throw new Error('GET falló: ' + res.status);
+      const data = await res.json();
+      if(!data.ok) throw new Error(data.error || 'Error desconocido');
+      return data.state;
+    }catch(err){
+      showError(true);
+      console.error('Error leyendo estado:', err);
+      return { ...DEFAULT_STATE };
+    }
+  }
+
+  async function writeStateRaw(body){
+    const res = await fetch('/api/fanfest', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    if(!res.ok) throw new Error('POST falló: ' + res.status);
+    return await res.json();
+  }
+
+  function renderStatus(state){
+    roundLabel.textContent = state.round > 0 ? 'Ronda ' + state.round : 'Ronda —';
+    if(state.phase === 'voting'){
+      statementText.textContent = '¡Vota ahora!';
+      statementText.classList.remove('statement-empty');
+      votesRow.style.display = 'flex';
+    }else{
+      statementText.textContent = 'Esperando la siguiente ronda…';
+      statementText.classList.add('statement-empty');
+      votesRow.style.display = 'none';
+    }
+  }
+
+  function renderScoreboard(state){
+    const v = state.votes.verdadero, f = state.votes.falso;
+    const total = v + f;
+    const pv = total ? Math.round((v/total)*100) : 0;
+    const pf = total ? 100 - pv : 0;
+    barV.style.width = pv + '%';
+    barF.style.width = pf + '%';
+    pctV.textContent = pv + '%';
+    pctF.textContent = pf + '%';
+    totalVotesEl.textContent = total + (total === 1 ? ' voto' : ' votos');
+    const now = new Date();
+    lastUpdatedEl.textContent = 'actualizado ' + now.toLocaleTimeString('es-MX', {hour:'2-digit', minute:'2-digit'});
+  }
+
+  function showVotingUI(state){
+    document.body.classList.remove('flood-verdadero','flood-falso');
+    stage.style.display = 'flex';
+    resultStage.classList.remove('active');
+    renderStatus(state);
+  }
+
+  function showResultUI(state, vote){
+    document.body.classList.toggle('flood-verdadero', vote === 'verdadero');
+    document.body.classList.toggle('flood-falso', vote === 'falso');
+    stage.style.display = 'none';
+    resultStage.classList.add('active');
+    resultLabel.textContent = vote === 'verdadero' ? 'VERDADERO' : 'FALSO';
+    renderScoreboard(state);
+  }
+
+  function refreshUI(){
+    if(!currentState) return;
+    if(myVote && myVoteRound === currentState.round){
+      showResultUI(currentState, myVote);
+    }else{
+      // round changed under us, or no vote yet
+      if(myVoteRound !== currentState.round){ myVote = null; myVoteRound = null; }
+      showVotingUI(currentState);
+    }
+  }
+
+  async function pollState(){
+    const state = await readState();
+    currentState = state;
+    showError(false);
+    refreshUI();
+  }
+
+  async function castVote(choice){
+    if(!currentState) return;
+    // optimistic local flood immediately for responsiveness
+    const previousVote = (myVoteRound === currentState.round) ? myVote : null;
+    const voteRound = currentState.round;
+    myVote = choice;
+    myVoteRound = voteRound;
+    showResultUI(currentState, choice);
+
+    try{
+      const data = await writeStateRaw({
+        action: 'vote',
+        choice,
+        previousChoice: previousVote,
+        round: voteRound
+      });
+      if(data.ok){
+        currentState = data.state;
+        showError(false);
+        refreshUI();
+      }else if(data.reason === 'round-changed' || data.reason === 'not-voting'){
+        currentState = data.state;
+        myVote = null; myVoteRound = null;
+        refreshUI();
+      }else{
+        showError(true);
+      }
+    }catch(err){
+      console.error('Error al votar:', err);
+      showError(true);
+    }
+  }
+
+  btnVerdadero.addEventListener('click', () => { if(currentState?.phase === 'voting') castVote('verdadero'); });
+  btnFalso.addEventListener('click', () => { if(currentState?.phase === 'voting') castVote('falso'); });
+  btnChange.addEventListener('click', () => {
+    stage.style.display = 'flex';
+    resultStage.classList.remove('active');
+    document.body.classList.remove('flood-verdadero','flood-falso');
+    renderStatus(currentState);
+  });
+
+  // ---- acceso presentador (protegido con PIN) ----
+  btnPresenter.addEventListener('click', () => {
+    pinInput.value = '';
+    pinError.textContent = '';
+    pinBackdrop.classList.add('open');
+    setTimeout(() => pinInput.focus(), 50);
+  });
+  btnPinCancel.addEventListener('click', () => pinBackdrop.classList.remove('open'));
+  pinBackdrop.addEventListener('click', (e) => { if(e.target === pinBackdrop) pinBackdrop.classList.remove('open'); });
+
+  function tryUnlockPresenter(){
+    if(pinInput.value === PRESENTER_PIN){
+      pinBackdrop.classList.remove('open');
+      sheetStatus.textContent = '';
+      sheetBackdrop.classList.add('open');
+    }else{
+      pinError.textContent = 'PIN incorrecto';
+      pinInput.value = '';
+      pinInput.focus();
+    }
+  }
+  btnPinOk.addEventListener('click', tryUnlockPresenter);
+  pinInput.addEventListener('keydown', (e) => { if(e.key === 'Enter') tryUnlockPresenter(); });
+  btnCloseSheet.addEventListener('click', () => sheetBackdrop.classList.remove('open'));
+  sheetBackdrop.addEventListener('click', (e) => { if(e.target === sheetBackdrop) sheetBackdrop.classList.remove('open'); });
+
+  btnNewRound.addEventListener('click', async () => {
+    sheetStatus.textContent = 'Abriendo votación…';
+    try{
+      const data = await writeStateRaw({ action: 'newRound' });
+      if(data.ok){
+        currentState = data.state;
+        myVote = null; myVoteRound = null;
+        sheetStatus.textContent = 'Ronda ' + data.state.round + ' abierta ✓';
+        refreshUI();
+      }else{
+        sheetStatus.textContent = 'No se pudo abrir la ronda, intenta de nuevo.';
+      }
+    }catch(err){
+      sheetStatus.textContent = 'No se pudo abrir la ronda, intenta de nuevo.';
+    }
+  });
+
+  btnResetAll.addEventListener('click', async () => {
+    sheetStatus.textContent = 'Reiniciando…';
+    try{
+      const data = await writeStateRaw({ action: 'resetAll' });
+      if(data.ok){
+        currentState = data.state;
+        myVote = null; myVoteRound = null;
+        sheetStatus.textContent = 'Todo listo, se borró el historial ✓';
+        refreshUI();
+      }else{
+        sheetStatus.textContent = 'No se pudo reiniciar, intenta de nuevo.';
+      }
+    }catch(err){
+      sheetStatus.textContent = 'No se pudo reiniciar, intenta de nuevo.';
+    }
+  });
+
+  // ---- boot ----
+  (async function init(){
+    buildCrowdLights();
+    currentState = await readState();
+    loadingState.style.display = 'none';
+    stage.style.display = 'flex';
+    refreshUI();
+    pollTimer = setInterval(pollState, 2500);
+  })();
+
+})();
+</script>
+</body>
+</html>
